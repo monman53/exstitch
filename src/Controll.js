@@ -1,3 +1,23 @@
+const designSize = (data, cellN) => {
+  let left = cellN;
+  let right = -1;
+  let top = cellN;
+  let bottom = -1;
+
+  data.forEach((cell, index) => {
+    if (cell.colorKey === null) return;
+
+    const column = index % cellN;
+    const row = Math.floor(index / cellN);
+    left = Math.min(left, column);
+    right = Math.max(right, column);
+    top = Math.min(top, row);
+    bottom = Math.max(bottom, row);
+  });
+
+  return right === -1 ? "0 × 0" : `${right - left + 1} × ${bottom - top + 1}`;
+};
+
 export const Controll = (props) => {
   return (
     <div>
@@ -34,7 +54,7 @@ export const Controll = (props) => {
           onChange={props.cellNHandler}
         ></input>
       </label>
-      <br />
+      <div>Design size (cells): {designSize(props.data, props.cellN)}</div>
       <hr />
       {/* Image */}
       <input
