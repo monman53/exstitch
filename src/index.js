@@ -233,6 +233,7 @@ const Root = (props) => {
       <h1>exstitch</h1>
       {/* Controll */}
       <Controll
+        data={state.data}
         gridEnabled={state.gridEnabled}
         gridEnabledHandler={gridEnabledHandler}
         cellSize={state.cellSize}
