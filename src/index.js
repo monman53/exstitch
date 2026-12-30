@@ -87,35 +87,35 @@ const Root = (props) => {
       const y = event.clientY - rect.top;
       const i = Math.floor(y / state.cellSize);
       const j = Math.floor(x / state.cellSize);
+      if (i < 0 || i >= state.cellN || j < 0 || j >= state.cellN) {
+        return;
+      }
+      const idx = i * state.cellN + j;
       const mouseMoved = i !== state.mouseI || j !== state.mouseJ;
 
       if (event.buttons === 1) {
         // Left button down
         const colorChanged =
-          (state.data[i * state.cellN + j].colorKey === null &&
-            state.colorKey != null) ||
-          state.drawingMode === "eraser";
+          state.drawingMode === "eraser"
+            ? state.data[idx].colorKey !== null
+            : state.data[idx].colorKey === null && state.colorKey != null;
 
-        let newColorKey = state.colorKey;
-        if (state.drawingMode === "eraser") {
-          newColorKey = null;
-        }
+        const newColorKey =
+          state.drawingMode === "eraser" ? null : state.colorKey;
 
-        if (mouseMoved && colorChanged) {
-          const newData = state.data;
-          newData[i * state.cellN + j].colorKey = newColorKey;
-          setState({ ...state, mouseI: i, mouseJ: j, data: newData });
-        } else if (mouseMoved && !colorChanged) {
-          setState({ ...state, mouseI: i, mouseJ: j });
-        } else if (!mouseMoved && colorChanged) {
-          const newData = state.data;
-          newData[i * state.cellN + j].colorKey = newColorKey;
-          setState({ ...state, data: newData });
-        }
-      } else {
-        if (mouseMoved) {
+        if (colorChanged) {
+          const newData = state.data.slice();
+          newData[idx] = { ...state.data[idx], colorKey: newColorKey };
+          setState({
+            ...state,
+            ...(mouseMoved ? { mouseI: i, mouseJ: j } : {}),
+            data: newData,
+          });
+        } else if (mouseMoved) {
           setState({ ...state, mouseI: i, mouseJ: j });
         }
+      } else if (mouseMoved) {
+        setState({ ...state, mouseI: i, mouseJ: j });
       }
     };
   };
@@ -123,17 +123,25 @@ const Root = (props) => {
   const colorHandlerCreator = (paletteKey, colorKey) => {
     return (event) => {
       const newColor = event.target.value;
-      const palettes = state.palettes;
 
       // Find the color being modified
-      const paletteIdx = palettes.findIndex((x) => x.key === paletteKey);
-      const colorIdx = palettes[paletteIdx].colors.findIndex(
+      const paletteIdx = state.palettes.findIndex((x) => x.key === paletteKey);
+      const colorIdx = state.palettes[paletteIdx].colors.findIndex(
         (x) => x.key === colorKey
       );
-      const color = palettes[paletteIdx].colors[colorIdx];
+      const color = state.palettes[paletteIdx].colors[colorIdx];
 
       if (color.hex !== newColor) {
-        color.hex = newColor;
+        const palettes = state.palettes.map((palette, pIdx) =>
+          pIdx !== paletteIdx
+            ? palette
+            : {
+                ...palette,
+                colors: palette.colors.map((c, cIdx) =>
+                  cIdx !== colorIdx ? c : { ...c, hex: newColor }
+                ),
+              }
+        );
         setState({ ...state, palettes: palettes });
       }
     };
@@ -146,10 +154,13 @@ const Root = (props) => {
   };
 
   const colorAddHandler = () => {
-    const newPalettes = state.palettes;
-    for (const palette of newPalettes) {
-      palette.colors.push({ key: state.colorKeyCounter, hex: "#000000" });
-    }
+    const newPalettes = state.palettes.map((palette) => ({
+      ...palette,
+      colors: [
+        ...palette.colors,
+        { key: state.colorKeyCounter, hex: "#000000" },
+      ],
+    }));
     setState({
       ...state,
       palettes: newPalettes,
@@ -185,18 +196,14 @@ const Root = (props) => {
       }
 
       // Remove color from all palettes
-      const newPalettes = state.palettes;
-      for (const palette of newPalettes) {
-        const colorIdx = palette.colors.findIndex((x) => x.key === colorKey);
-        palette.colors.splice(colorIdx, 1);
-      }
+      const newPalettes = state.palettes.map((palette) => ({
+        ...palette,
+        colors: palette.colors.filter((x) => x.key !== colorKey),
+      }));
       // Remove cells filled with removed color
-      const newData = state.data;
-      for (let cell of newData) {
-        if (cell.colorKey === colorKey) {
-          cell.colorKey = null;
-        }
-      }
+      const newData = state.data.map((cell) =>
+        cell.colorKey === colorKey ? { ...cell, colorKey: null } : cell
+      );
       setState({
         ...state,
         colorKey: null,
@@ -284,5 +291,10 @@ const Root = (props) => {
   );
 };
 
-const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(<Root />);
+export { Root };
+
+const rootElement = document.getElementById("root");
+if (rootElement) {
+  const root = ReactDOM.createRoot(rootElement);
+  root.render(<Root />);
+}
